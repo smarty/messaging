@@ -3,6 +3,9 @@
 test: fmt
 	go test -timeout=1s -short -race -covermode=atomic ./...
 
+test.security: test
+	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
 COMPOSE := docker compose -f doc/docker-compose.integration.yml
 
 test.integration: test
@@ -45,4 +48,4 @@ compile:
 
 build: test compile
 
-.PHONY: test test.integration test.integration.ghost test.integration.alarm test.integration.local fmt compile build
+.PHONY: test test.security test.integration test.integration.ghost test.integration.alarm test.integration.local fmt compile build

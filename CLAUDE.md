@@ -6,6 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```sh
 make test                      # go mod tidy, go fmt, then go test -timeout=1s -short -race -covermode=atomic ./...
+make test.security             # make test, then govulncheck (CI runs this too)
 make compile                   # go build ./...
 make build                     # test + compile (this is what CI runs)
 go test -timeout=1s -short -race ./sqlmq/                                   # one package
