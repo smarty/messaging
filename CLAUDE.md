@@ -6,8 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```sh
 make test                      # go mod tidy, go fmt, then go test -timeout=1s -short -race -covermode=atomic ./...
+make test.security             # make test, then govulncheck
 make compile                   # go build ./...
-make build                     # test + compile (this is what CI runs)
+make build                     # test + compile (CI runs `make test.security compile`)
 go test -timeout=1s -short -race ./sqlmq/                                   # one package
 go test -timeout=1s -short -race -run 'TestDispatchReceiverFixture' ./sqlmq/ # one gunit fixture
 go test -timeout=1s -short -race -run 'TestDispatchReceiverFixture/TestWhenHandoffExceedsTimeout' ./sqlmq/  # one test
