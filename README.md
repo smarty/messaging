@@ -601,9 +601,9 @@ did not reach the broker are published at the next start.
 
 ```sh
 make test            # go mod tidy, go fmt, go test -timeout=1s -short -race -covermode=atomic ./...
-make test.security   # make test, then scan for known vulnerabilities with govulncheck; CI runs this too
+make test.security   # make test, then scan for known vulnerabilities with govulncheck
 make compile         # go build ./...
-make build           # test + compile; CI runs this too
+make build           # test + compile; CI runs `make test.security compile`
 ```
 
 The suite runs under a one-second global timeout. Tests that wait use single-digit millisecond durations
