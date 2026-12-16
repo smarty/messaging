@@ -19,6 +19,7 @@ func New(options ...option) messaging.Connector {
 type configuration struct {
 	Address              *url.URL
 	TLSConfig            *tls.Config
+	MinimumTLSVersion    uint16
 	Endpoint             brokerEndpoint
 	TLSClient            tlsClientFunc
 	Dialer               netDialer
@@ -47,8 +48,28 @@ func (singleton) BrokerAddress(value *url.URL) option {
 	return func(this *configuration) { this.Address = value }
 }
 
+// TLSConfig sets the TLS configuration for an amqps address; an amqp address
+// stays plaintext and ignores it. A nil value is replaced with the default, so
+// an amqps address never falls back to plaintext. The caller's configuration
+// is copied, never altered.
 func (singleton) TLSConfig(value *tls.Config) option {
 	return func(this *configuration) { this.TLSConfig = value }
+}
+
+// MinimumTLSVersion sets the lowest TLS version an amqps connection may
+// negotiate: tls.VersionTLS13 (the default) or tls.VersionTLS12, for brokers
+// outside our fleet. Any other value is replaced with the default. It never
+// lowers a higher MinVersion set in the TLS configuration, and it has no effect
+// on a plaintext connection. A TLS configuration whose MaxVersion is below the
+// minimum fails every handshake.
+func (singleton) MinimumTLSVersion(value uint16) option {
+	return func(this *configuration) { this.MinimumTLSVersion = sanitizeMinimumTLSVersion(value) }
+}
+func sanitizeMinimumTLSVersion(value uint16) uint16 {
+	if value != tls.VersionTLS12 && value != tls.VersionTLS13 {
+		return defaultMinimumTLSVersion
+	}
+	return value
 }
 func (singleton) Connector(value adapter.Connector) option {
 	return func(this *configuration) { this.Connector = value }
@@ -116,6 +137,12 @@ func (singleton) apply(options ...option) option {
 			item(this)
 		}
 
+		if this.TLSConfig == nil {
+			this.TLSConfig = defaultTLSConfig()
+		}
+		this.TLSConfig = this.TLSConfig.Clone() // never alter the caller's configuration
+		this.TLSConfig.MinVersion = max(this.TLSConfig.MinVersion, this.MinimumTLSVersion)
+
 		this.Endpoint = brokerEndpoint{Address: this.Address, TLSConfig: this.TLSConfig}
 
 		if this.TLSClient == nil {
@@ -136,24 +163,11 @@ func (singleton) defaults(options ...option) []option {
 	var defaultNow = time.Now
 	var defaultLogger = nop{}
 	var defaultMonitor = nop{}
-	var defaultTLS = &tls.Config{
-		MinVersion:             tls.VersionTLS12,
-		SessionTicketsDisabled: true,
-		CipherSuites: []uint16{
-			tls.TLS_FALLBACK_SCSV,
-
-			tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, // TLS v1.2
-			tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,   // TLS v1.2
-
-			tls.TLS_AES_128_GCM_SHA256,       // TLS v1.3
-			tls.TLS_AES_256_GCM_SHA384,       // TLS v1.3
-			tls.TLS_CHACHA20_POLY1305_SHA256, // TLS v1.3
-		},
-	}
 
 	return append([]option{
 		Options.Address(defaultAddress),
-		Options.TLSConfig(defaultTLS),
+		Options.TLSConfig(defaultTLSConfig()),
+		Options.MinimumTLSVersion(defaultMinimumTLSVersion),
 		Options.Connector(adapter.New()),
 		Options.PanicOnTopologyError(defaultTopologyFailurePanic),
 		Options.Logger(defaultLogger),
@@ -165,10 +179,24 @@ func (singleton) defaults(options ...option) []option {
 }
 
 const (
-	defaultAddress       = "amqp://guest:guest@127.0.0.1:5672/"
-	defaultHeartbeat     = 10 * time.Second
-	defaultBrokerTimeout = 30 * time.Second
+	defaultAddress           = "amqp://guest:guest@127.0.0.1:5672/"
+	defaultHeartbeat         = 10 * time.Second
+	defaultBrokerTimeout     = 30 * time.Second
+	defaultMinimumTLSVersion = tls.VersionTLS13
 )
+
+// defaultTLSConfig lists TLS 1.2 cipher suites only for a caller that lowers
+// the minimum; Go does not allow TLS 1.3 cipher suites to be configured.
+func defaultTLSConfig() *tls.Config {
+	return &tls.Config{
+		MinVersion:             defaultMinimumTLSVersion,
+		SessionTicketsDisabled: true,
+		CipherSuites: []uint16{
+			tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+			tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+		},
+	}
+}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

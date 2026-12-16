@@ -2,6 +2,7 @@ package rabbitmq
 
 import (
 	"context"
+	"crypto/tls"
 	"net/url"
 	"strings"
 	"sync"
@@ -43,7 +44,7 @@ func (this *defaultConnector) Connect(ctx context.Context) (messaging.Connection
 
 	var encryption = "plaintext"
 	if this.broker.Address.Scheme == "amqps" {
-		encryption = "encrypted"
+		encryption = tls.VersionName(this.broker.TLSConfig.MinVersion) + " or later"
 	}
 
 	this.logger.Printf("[INFO] Establishing [%s] AMQP connection with user [%s] to [%s://%s] using virtual host [%s]...", encryption, config.Username, this.broker.Address.Scheme, hostAddress, config.VirtualHost)

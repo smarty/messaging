@@ -71,7 +71,7 @@ func (this *DialerFixture) TestWhenDialingFails_ReturnUnderlyingError() {
 	this.So(this.callsToHandshake, should.Equal, 0)
 }
 
-func (this *DialerFixture) TestWhenNoTLSConfigSpecified_DoNotEstablishTLSConnection() {
+func (this *DialerFixture) TestWhenNilTLSConfigSpecified_EstablishTLSConnectionWithTheDefault() {
 	this.tlsConfig = nil
 	this.initializeTLSDialer()
 
@@ -79,7 +79,8 @@ func (this *DialerFixture) TestWhenNoTLSConfigSpecified_DoNotEstablishTLSConnect
 
 	this.So(conn, should.Equal, this)
 	this.So(err, should.BeNil)
-	this.So(this.callsToHandshake, should.Equal, 0)
+	this.So(this.callsToHandshake, should.Equal, 1) // amqps never falls back to plaintext
+	this.So(this.dialedTLSConfig.MinVersion, should.Equal, uint16(tls.VersionTLS13))
 }
 
 func (this *DialerFixture) TestWhenAddressSchemaDoesNotSpecifyAMQPS_DoNotEstablishTLSConnection() {
@@ -96,7 +97,7 @@ func (this *DialerFixture) TestWhenAddressSchemaDoesNotSpecifyAMQPS_DoNotEstabli
 func (this *DialerFixture) TestWhenNoServerNameSpecified_UseServerNameFromBrokerAddress() {
 	_, _ = this.dialer.DialContext(this.backgroundContext, "network", "address")
 
-	this.So(this.tlsConfig.ServerName, should.Equal, "localhost")
+	this.So(this.dialedTLSConfig.ServerName, should.Equal, "localhost")
 }
 
 func (this *DialerFixture) TestWhenEstablishingTLSConnection_ReturnTLSConnection() {
@@ -106,7 +107,7 @@ func (this *DialerFixture) TestWhenEstablishingTLSConnection_ReturnTLSConnection
 	this.So(err, should.BeNil)
 	this.So(this.callsToHandshake, should.Equal, 1)
 	this.So(this.dialedTLSConn, should.Equal, this)
-	this.So(this.dialedTLSConfig, should.Equal, this.tlsConfig)
+	this.So(this.dialedTLSConfig.MinVersion, should.Equal, uint16(tls.VersionTLS13))
 }
 
 func (this *DialerFixture) TestWhenHandshakeBlocks_HonorTheCallerDeadlineAndCloseTheConnection() {
